@@ -955,3 +955,33 @@ strategies.forEach(s => {
     });
   });
 });
+
+describe('PCacheable in-flight invalidation', () => {
+  it('delivers the old result without caching it or replacing the new pending request', async () => {
+    const bust = new Subject<void>();
+    const resolvers: Array<(value: string) => void> = [];
+    class Service {
+      @PCacheable({cacheBusterObserver: bust, storageStrategy: InMemoryStorageStrategy})
+      read() {
+        return new Promise<string>(resolve => resolvers.push(resolve));
+      }
+    }
+
+    const service = new Service();
+    const first = service.read();
+    await Promise.resolve();
+    bust.next();
+    const second = service.read();
+    await Promise.resolve();
+    resolvers[0]('stale');
+    expect(await first).toBe('stale');
+
+    const shared = service.read();
+    await Promise.resolve();
+    expect(resolvers.length).toBe(2);
+    resolvers[1]('fresh');
+    expect(await second).toBe('fresh');
+    expect(await shared).toBe('fresh');
+    expect(await service.read()).toBe('fresh');
+  });
+});

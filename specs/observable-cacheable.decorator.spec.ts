@@ -1309,3 +1309,33 @@ strategies.forEach(s => {
     return response;
   }
 });
+
+describe('Cacheable in-flight invalidation', () => {
+  it('keeps the new request pending when the old stream emits and completes', () => {
+    const bust = new Subject<void>();
+    const streams: Subject<string>[] = [];
+    class Service {
+      @Cacheable({cacheBusterObserver: bust, storageStrategy: InMemoryStorageStrategy})
+      read() {
+        const stream = new Subject<string>();
+        streams.push(stream);
+        return stream.asObservable();
+      }
+    }
+
+    const service = new Service();
+    const results: string[] = [];
+    service.read().subscribe(value => results.push(value));
+    bust.next();
+    const fresh = service.read();
+    fresh.subscribe(value => results.push(value));
+    streams[0].next('stale');
+    streams[0].complete();
+    expect(service.read()).toBe(fresh);
+    streams[1].next('fresh');
+    streams[1].complete();
+    service.read().subscribe(value => results.push(value));
+    expect(results).toEqual(['stale', 'fresh', 'fresh']);
+    expect(streams.length).toBe(2);
+  });
+});

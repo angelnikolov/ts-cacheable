@@ -43,7 +43,9 @@ const getResponse = (oldMethod, cacheKey, cacheConfig, context, cachePairs, para
     else {
         const response$ = oldMethod.call(context, ...parameters)
             .then(response => {
-            removeCachePair(pendingCachePairs, parameters, cacheConfig);
+            // A cache bust may have removed this request and started another with the same key.
+            if (!removeCachePair(pendingCachePairs, response$))
+                return response;
             /**
              * if no maxCacheCount has been passed
              * if maxCacheCount has not been passed, just shift the cachePair to make room for the new one
@@ -66,7 +68,7 @@ const getResponse = (oldMethod, cacheKey, cacheConfig, context, cachePairs, para
             return response;
         })
             .catch(error => {
-            removeCachePair(pendingCachePairs, parameters, cacheConfig);
+            removeCachePair(pendingCachePairs, response$);
             return promiseImplementation.reject(error);
         });
         /**
@@ -80,13 +82,12 @@ const getResponse = (oldMethod, cacheKey, cacheConfig, context, cachePairs, para
         return response$;
     }
 };
-const removeCachePair = (cachePairs, parameters, cacheConfig) => {
-    const cacheParameters = cacheConfig.cacheHasher(parameters);
-    /**
-     * if there has been an pending cache pair for these parameters, when it completes or errors, remove it
-     */
-    const _pendingCachePairToRemove = cachePairs.find(cp => cacheConfig.cacheResolver(cp.parameters, cacheParameters));
-    cachePairs.splice(cachePairs.indexOf(_pendingCachePairToRemove), 1);
+const removeCachePair = (cachePairs, response) => {
+    const index = cachePairs.findIndex(pair => pair.response === response);
+    if (index === -1)
+        return false;
+    cachePairs.splice(index, 1);
+    return true;
 };
 export function PCacheable(cacheConfig = {}) {
     return function (_target, _propertyKey, propertyDescriptor) {
