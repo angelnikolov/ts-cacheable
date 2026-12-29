@@ -12,7 +12,7 @@ jobs:
 
     permissions:
       contents: write    # Needed to push tags
-      packages: write    # Allow publishing to NPM
+      id-token: write    # Lets npm verify this workflow (trusted publishing, no token needed)
 
     steps:
       - name: 📦 Checkout code
@@ -23,7 +23,7 @@ jobs:
       - name: 🧰 Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 18.x
+          node-version: 24.x  # trusted publishing needs Node >= 22.14 and npm >= 11.5.1
           registry-url: 'https://registry.npmjs.org/'
 
       - name: 📥 Install dependencies
@@ -57,6 +57,15 @@ jobs:
           echo "Bumped to version: $NEW_VERSION"
           echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
 
+      - name: 🧐 Preview npm package contents
+        run: |
+          echo "Previewing npm package contents for version ${{ steps.version_step.outputs.version }}..."
+          npm pack --dry-run
+
+      - name: 🚀 Publish to NPM
+        run: npm publish --access public
+
+      # Runs after publishing, so a failed publish can simply be re-run
       - name: ✅ Commit and tag version
         run: |
           git config user.name "github-actions[bot]"
@@ -65,15 +74,3 @@ jobs:
           git commit -m "chore: release ${{ steps.version_step.outputs.version }}"
           git tag -a ${{ steps.version_step.outputs.version }} -m "Release ${{ steps.version_step.outputs.version }}"
           git push origin master --follow-tags
-
-
-      - name: 🧐 Preview npm package contents
-        run: |
-          echo "Previewing npm package contents for version ${{ steps.version_step.outputs.version }}..."
-          npm pack --dry-run
-
-      - name: 🚀 Publish to NPM
-        run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          CI: true
