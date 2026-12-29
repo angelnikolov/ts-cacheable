@@ -68,12 +68,13 @@ export function Cacheable(cacheConfig = {}) {
                 }
                 else {
                     const response$ = oldMethod.call(this, ...parameters).pipe(finalize(() => {
-                        /**
-                         * if there has been an observable cache pair for these parameters, when it completes or errors, remove it
-                         */
-                        const _pendingCachePairToRemove = pendingCachePairs.find(cp => cacheConfig.cacheResolver(cp.parameters, cacheParameters));
-                        pendingCachePairs.splice(pendingCachePairs.indexOf(_pendingCachePairToRemove), 1);
+                        const index = pendingCachePairs.findIndex(pair => pair.response === response$);
+                        if (index !== -1)
+                            pendingCachePairs.splice(index, 1);
                     }), tap(response => {
+                        // An invalidated stream can still emit to its original subscribers.
+                        if (!pendingCachePairs.some(pair => pair.response === response$))
+                            return;
                         /**
                          * if maxCacheCount has not been passed, just shift the cachePair to make room for the new one
                          * if maxCacheCount has been passed, respect that and only shift the cachePairs if the new cachePair will make them exceed the count

@@ -87,15 +87,14 @@ export function Cacheable(cacheConfig) {
                     return _foundPendingCachePair.response;
                 }
                 else {
-                    var response$ = oldMethod.call.apply(oldMethod, __spreadArray([this], parameters, false)).pipe(finalize(function () {
-                        /**
-                         * if there has been an observable cache pair for these parameters, when it completes or errors, remove it
-                         */
-                        var _pendingCachePairToRemove = pendingCachePairs_1.find(function (cp) {
-                            return cacheConfig.cacheResolver(cp.parameters, cacheParameters);
-                        });
-                        pendingCachePairs_1.splice(pendingCachePairs_1.indexOf(_pendingCachePairToRemove), 1);
+                    var response$_1 = oldMethod.call.apply(oldMethod, __spreadArray([this], parameters, false)).pipe(finalize(function () {
+                        var index = pendingCachePairs_1.findIndex(function (pair) { return pair.response === response$_1; });
+                        if (index !== -1)
+                            pendingCachePairs_1.splice(index, 1);
                     }), tap(function (response) {
+                        // An invalidated stream can still emit to its original subscribers.
+                        if (!pendingCachePairs_1.some(function (pair) { return pair.response === response$_1; }))
+                            return;
                         /**
                          * if maxCacheCount has not been passed, just shift the cachePair to make room for the new one
                          * if maxCacheCount has been passed, respect that and only shift the cachePairs if the new cachePair will make them exceed the count
@@ -120,10 +119,10 @@ export function Cacheable(cacheConfig) {
                      */
                     pendingCachePairs_1.push({
                         parameters: cacheParameters,
-                        response: response$,
+                        response: response$_1,
                         created: new Date()
                     });
-                    return response$;
+                    return response$_1;
                 }
             };
         }

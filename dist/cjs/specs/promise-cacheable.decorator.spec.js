@@ -1332,4 +1332,61 @@ strategies.forEach(function (s) {
         }); });
     });
 });
+describe('PCacheable in-flight invalidation', function () {
+    it('delivers the old result without caching it or replacing the new pending request', function () { return __awaiter(void 0, void 0, void 0, function () {
+        var bust, resolvers, Service, service, first, second, _a, shared, _b, _c, _d;
+        return __generator(this, function (_e) {
+            switch (_e.label) {
+                case 0:
+                    bust = new rxjs_1.Subject();
+                    resolvers = [];
+                    Service = /** @class */ (function () {
+                        function Service() {
+                        }
+                        Service.prototype.read = function () {
+                            return new Promise(function (resolve) { return resolvers.push(resolve); });
+                        };
+                        __decorate([
+                            (0, promise_cacheable_decorator_1.PCacheable)({ cacheBusterObserver: bust, storageStrategy: InMemoryStorageStrategy_1.InMemoryStorageStrategy })
+                        ], Service.prototype, "read", null);
+                        return Service;
+                    }());
+                    service = new Service();
+                    first = service.read();
+                    return [4 /*yield*/, Promise.resolve()];
+                case 1:
+                    _e.sent();
+                    bust.next();
+                    second = service.read();
+                    return [4 /*yield*/, Promise.resolve()];
+                case 2:
+                    _e.sent();
+                    resolvers[0]('stale');
+                    _a = expect;
+                    return [4 /*yield*/, first];
+                case 3:
+                    _a.apply(void 0, [_e.sent()]).toBe('stale');
+                    shared = service.read();
+                    return [4 /*yield*/, Promise.resolve()];
+                case 4:
+                    _e.sent();
+                    expect(resolvers.length).toBe(2);
+                    resolvers[1]('fresh');
+                    _b = expect;
+                    return [4 /*yield*/, second];
+                case 5:
+                    _b.apply(void 0, [_e.sent()]).toBe('fresh');
+                    _c = expect;
+                    return [4 /*yield*/, shared];
+                case 6:
+                    _c.apply(void 0, [_e.sent()]).toBe('fresh');
+                    _d = expect;
+                    return [4 /*yield*/, service.read()];
+                case 7:
+                    _d.apply(void 0, [_e.sent()]).toBe('fresh');
+                    return [2 /*return*/];
+            }
+        });
+    }); });
+});
 //# sourceMappingURL=promise-cacheable.decorator.spec.js.map

@@ -85,9 +85,11 @@ var getResponse = function (oldMethod, cacheKey, cacheConfig, context, cachePair
         return _foundPendingCachePair.response;
     }
     else {
-        var response$ = oldMethod.call.apply(oldMethod, __spreadArray([context], parameters, false))
+        var response$_1 = oldMethod.call.apply(oldMethod, __spreadArray([context], parameters, false))
             .then(function (response) {
-            removeCachePair(pendingCachePairs, parameters, cacheConfig);
+            // A cache bust may have removed this request and started another with the same key.
+            if (!removeCachePair(pendingCachePairs, response$_1))
+                return response;
             /**
              * if no maxCacheCount has been passed
              * if maxCacheCount has not been passed, just shift the cachePair to make room for the new one
@@ -110,7 +112,7 @@ var getResponse = function (oldMethod, cacheKey, cacheConfig, context, cachePair
             return response;
         })
             .catch(function (error) {
-            removeCachePair(pendingCachePairs, parameters, cacheConfig);
+            removeCachePair(pendingCachePairs, response$_1);
             return promiseImplementation.reject(error);
         });
         /**
@@ -118,21 +120,18 @@ var getResponse = function (oldMethod, cacheKey, cacheConfig, context, cachePair
          */
         pendingCachePairs.push({
             parameters: cacheParameters,
-            response: response$,
+            response: response$_1,
             created: new Date()
         });
-        return response$;
+        return response$_1;
     }
 };
-var removeCachePair = function (cachePairs, parameters, cacheConfig) {
-    var cacheParameters = cacheConfig.cacheHasher(parameters);
-    /**
-     * if there has been an pending cache pair for these parameters, when it completes or errors, remove it
-     */
-    var _pendingCachePairToRemove = cachePairs.find(function (cp) {
-        return cacheConfig.cacheResolver(cp.parameters, cacheParameters);
-    });
-    cachePairs.splice(cachePairs.indexOf(_pendingCachePairToRemove), 1);
+var removeCachePair = function (cachePairs, response) {
+    var index = cachePairs.findIndex(function (pair) { return pair.response === response; });
+    if (index === -1)
+        return false;
+    cachePairs.splice(index, 1);
+    return true;
 };
 function PCacheable(cacheConfig) {
     if (cacheConfig === void 0) { cacheConfig = {}; }

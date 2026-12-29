@@ -1103,4 +1103,37 @@ strategies.forEach(function (s) {
         return response;
     }
 });
+describe('Cacheable in-flight invalidation', function () {
+    it('keeps the new request pending when the old stream emits and completes', function () {
+        var bust = new rxjs_2.Subject();
+        var streams = [];
+        var Service = /** @class */ (function () {
+            function Service() {
+            }
+            Service.prototype.read = function () {
+                var stream = new rxjs_2.Subject();
+                streams.push(stream);
+                return stream.asObservable();
+            };
+            __decorate([
+                (0, cacheable_decorator_2.Cacheable)({ cacheBusterObserver: bust, storageStrategy: InMemoryStorageStrategy_1.InMemoryStorageStrategy })
+            ], Service.prototype, "read", null);
+            return Service;
+        }());
+        var service = new Service();
+        var results = [];
+        service.read().subscribe(function (value) { return results.push(value); });
+        bust.next();
+        var fresh = service.read();
+        fresh.subscribe(function (value) { return results.push(value); });
+        streams[0].next('stale');
+        streams[0].complete();
+        expect(service.read()).toBe(fresh);
+        streams[1].next('fresh');
+        streams[1].complete();
+        service.read().subscribe(function (value) { return results.push(value); });
+        expect(results).toEqual(['stale', 'fresh', 'fresh']);
+        expect(streams.length).toBe(2);
+    });
+});
 //# sourceMappingURL=observable-cacheable.decorator.spec.js.map
